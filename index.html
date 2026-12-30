@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>AK Crypto Auto Pulse</title>
+  <style>
+    :root { --bg:#070b14; --card:#101828; --line:#24324d; --tx:#f8fafc; --mut:#94a3b8; --ok:#16a34a; --bad:#dc2626; --acc:#2563eb; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--tx); }
+    .wrap { max-width:480px; margin:0 auto; min-height:100vh; padding:14px 14px 82px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:12px; }
+    h1,h2,h3 { margin:0 0 8px; }
+    .row { display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+    input,select,button { border-radius:10px; border:1px solid var(--line); padding:10px; font-size:14px; }
+    input,select { background:#0b1220; color:var(--tx); width:100%; }
+    button { background:var(--acc); color:#fff; border:none; font-weight:700; cursor:pointer; }
+    button.ghost { background:#1e293b; border:1px solid var(--line); }
+    button.bad { background:var(--bad); }
+    .pill { display:inline-flex; align-items:center; gap:6px; padding:5px 9px; border-radius:999px; font-size:12px; background:#172236; border:1px solid var(--line); }
+    .gainers { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; }
+    .g-item { min-width:112px; background:#0b1220; border:1px solid var(--line); border-radius:12px; padding:8px; }
+    .pos { color:#4ade80; } .neg { color:#f87171; }
+    .coin-row { display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px solid #1b273d; }
+    .star { font-size:20px; background:none; border:none; color:#facc15; padding:0 6px; }
+    canvas { width:100%; height:180px; background:#080d18; border-radius:12px; border:1px solid var(--line); display:block; }
+    .nav { position:fixed; bottom:0; left:0; right:0; background:#0b1220; border-top:1px solid var(--line); display:flex; justify-content:space-around; padding:8px 4px; }
+    .nav button { background:none; color:var(--mut); font-size:12px; padding:6px 8px; }
+    .nav button.active { color:#fff; background:#1d4ed8; }
+    .muted { color:var(--mut); font-size:12px; }
+    .hide { display:none; }
+    ul { margin:6px 0 0; padding-left:18px; }
+    li { margin-bottom:5px; font-size:13px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div id="loginBox" class="card">
+    <h2>AK Crypto Auto Pulse</h2>
+    <p class="muted">Bina Email ID login ke app open nahi hoga.</p>
+    <label class="muted">Email ID</label>
+    <input id="emailInput" type="email" placeholder="name@example.com" />
+    <div style="height:8px"></div>
+    <button id="loginBtn" style="width:100%">Email Se Login Karein</button>
+    <p id="loginMsg" class="neg muted" style="margin-top:8px"></p>
+  </div>
+
+  <div id="appBox" class="hide">
+    <div class="card">
+      <div class="row">
+        <div>
+          <h2 style="margin:0">AK Crypto Auto Pulse</h2>
+          <div id="userBadge" class="muted"></div>
+        </div>
+        <button class="ghost" id="logoutBtn">Logout</button>
+      </div>
+      <div id="netBanner" class="pill" style="margin-top:8px">Checking network...</div>
+    </div>
+
+    <div id="tab-market">
+      <div class="card">
+        <input id="searchInput" type="text" placeholder="Search coin (ETH, BTC, SOL...)" />
+        <div class="muted" style="margin:10px 0 6px">TOP GAINERS (Latest TF)</div>
+        <div id="gainersStrip" class="gainers"></div>
+      </div>
+      <div class="card">
+        <div class="row"><h3>All Coins (★ Watchlist)</h3><span id="starCount" class="pill">Starred: 0</span></div>
+        <div id="coinList"></div>
+      </div>
+    </div>
+
+    <div id="tab-bot" class="hide">
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="muted">Demo Equity</div>
+            <h2 id="equityTxt">$10,000.00</h2>
+          </div>
+          <div>
+            <div class="muted">Unrealized PnL</div>
+            <h3 id="pnlTxt" style="text-align:right">$0.00</h3>
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <div style="flex:1">
+            <label class="muted">Leverage</label>
+            <select id="levSelect">
+              <option value="1">1x</option><option value="3">3x</option><option value="5" selected>5x</option>
+              <option value="10">10x</option><option value="20">20x</option><option value="50">50x</option>
+            </select>
+          </div>
+          <div style="flex:1">
+            <label class="muted">Trail Step (%)</label>
+            <input id="trailPct" type="number" step="0.1" value="0.6" />
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button id="toggleBotBtn" style="flex:1">Start Auto Bot</button>
+          <button id="closeTradeBtn" class="bad" style="flex:1">Book / Close</button>
+        </div>
+        <div class="muted" id="posInfo" style="margin-top:8px">Position: NONE | Trail SL: -</div>
+      </div>
+
+      <div class="card">
+        <div class="row"><h3>Live Chart (Active Coin)</h3><span id="activeCoinTag" class="pill">ETHUSDT</span></div>
+        <canvas id="chartCanvas" width="420" height="180"></canvas>
+      </div>
+
+      <div class="card">
+        <h3>Upcoming Entries (Live)</h3>
+        <ul id="upcomingList"></ul>
+      </div>
+
+      <div class="card">
+        <h3>Booked Profits List</h3>
+        <ul id="profitList"></ul>
+      </div>
+    </div>
+
+    <div id="tab-stars" class="hide">
+      <div class="card">
+        <h3>My Starred Watchlist</h3>
+        <div id="starredList" class="muted">Abhi koi coin star nahi kiya.</div>
+      </div>
+    </div>
+
+    <div id="tab-mode" class="hide">
+      <div class="card">
+        <h3>Mode & SIM Lock</h3>
+        <p class="muted">Starting mode Demo ($10,000) hai. Real funding tabhi jodein jab API keys backend par secure hon.</p>
+        <div class="pill">Mode: DEMO (10,000)</div>
+        <p class="muted" style="margin-top:10px">Note: Browser sirf network type ka hint deta hai; strict SIM lock ke liye mobile wrapper/app check chahiye.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="navBar" class="nav hide">
+  <button class="active" data-tab="market">Market</button>
+  <button data-tab="bot">Auto Bot</button>
+  <button data-tab="stars">Starred</button>
+  <button data-tab="mode">Mode</button>
+</div>
+
+<script>
+const COINS = [
+  { sym:"ETHUSDT", price:3420, chg:6.4, isNew:false },
+  { sym:"SOLUSDT", price:198,  chg:5.8, isNew:false },
+  { sym:"PEPEUSDT",price:0.000021,chg:14.2,isNew:true },
+  { sym:"XRPUSDT", price:2.38, chg:3.1, isNew:false },
+  { sym:"LINKUSDT",price:22.4, chg:4.6, isNew:true },
+  { sym:"BTCUSDT", price:98200,chg:1.9, isNew:false }
+];
+
+let state = {
+  email: localStorage.getItem("ak_email") || "",
+  stars: JSON.parse(localStorage.getItem("ak_stars") || '["ETHUSDT"]'),
+  activeSym: "ETHUSDT",
+  equity: 10000,
+  running: false,
+  pos: null,
+  prices: Object.fromEntries(COINS.map(c => [c.sym, c.price])),
+  history: [3420,3424,3422,3430,3435,3432,3440],
+  profits: []
+};
+
+function isWifiOrBlocked() {
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (!conn) return { blocked:false, label:"Network: Unknown (Mobile check)" };
+  if (conn.type === "wifi") return { blocked:true, label:"Wi-Fi Detected — SIM Mobile Data use karein" };
+  return { blocked:false, label:"Mobile Data Active (" + (conn.effectiveType || "SIM") + ")" };
+}
+
+function renderNet() {
+  const n = isWifiOrBlocked();
+  const el = document.getElementById("netBanner");
+  el.textContent = n.label;
+  el.style.borderColor = n.blocked ? "#dc2626" : "#16a34a";
+}
+
+function saveState() {
+  localStorage.setItem("ak_stars", JSON.stringify(state.stars));
+}
+
+function showApp() {
+  document.getElementById("loginBox").classList.add("hide");
+  document.getElementById("appBox").classList.remove("hide");
+  document.getElementById("navBar").classList.remove("hide");
+  document.getElementById("userBadge").textContent = "Logged in: " + state.email;
+  renderNet();
+  renderMarket();
+  renderBot();
+}
+
+document.getElementById("loginBtn").onclick = () => {
+  const em = document.getElementById("emailInput").value.trim();
+  if (!em || !em.includes("@")) {
+    document.getElementById("loginMsg").textContent = "Valid Email ID zaroori hai.";
+    return;
+  }
+  state.email = em;
+  localStorage.setItem("ak_email", em);
+  showApp();
+};
+
+document.getElementById("logoutBtn").onclick = () => {
+  localStorage.removeItem("ak_email");
+  location.reload();
+};
+
+document.querySelectorAll("#navBar button").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("#navBar button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    ["market","bot","stars","mode"].forEach(t => {
+      document.getElementById("tab-" + t).classList.toggle("hide", t !== btn.dataset.tab);
+    });
+    if (btn.dataset.tab === "stars") renderStars();
+    if (btn.dataset.tab === "bot") renderBot();
+  };
+});
+
+function renderMarket() {
+  const q = (document.getElementById("searchInput").value || "").toUpperCase();
+  const sorted = [...COINS].sort((a,b) => b.chg - a.chg);
+  document.getElementById("gainersStrip").innerHTML = sorted.slice(0,4).map(c =>
+    `<div class="g-item"><b>${c.sym}</b><div class="pos">+${c.chg.toFixed(1)}%</div><div class="muted">${c.isNew?"NEW":"ACTIVE"}</div></div>`
+  ).join("");
+
+  const filtered = COINS.filter(c => c.sym.includes(q));
+  document.getElementById("coinList").innerHTML = filtered.map(c => {
+    const isStar = state.stars.includes(c.sym);
+    const px = state.prices[c.sym];
+    return `<div class="coin-row">
+      <div onclick="selectCoin('${c.sym}')" style="cursor:pointer">
+        <b>${c.sym}</b> ${c.isNew?'<span class="pill">NEW</span>':''}
+        <div class="muted">$${px} <span class="${c.chg>=0?'pos':'neg'}">(${c.chg>=0?'+':''}${c.chg.toFixed(1)}%)</span></div>
+      </div>
+      <button class="star" onclick="toggleStar('${c.sym}')">${isStar?'★':'☆'}</button>
+    </div>`;
+  }).join("");
+  document.getElementById("starCount").textContent = "Starred: " + state.stars.length;
+}
+
+window.toggleStar = (sym) => {
+  if (state.stars.includes(sym)) state.stars = state.stars.filter(x => x !== sym);
+  else state.stars.push(sym);
+  saveState();
+  renderMarket();
+  renderStars();
+};
+
+window.selectCoin = (sym) => {
+  state.activeSym = sym;
+  state.history = [state.prices[sym]];
+  document.querySelector('#navBar button[data-tab="bot"]').click();
+};
+
+function renderStars() {
+  const box = document.getElementById("starredList");
+  if (!state.stars.length) { box.textContent = "Abhi koi coin star nahi kiya."; return; }
+  box.innerHTML = state.stars.map(s => `<div class="coin-row"><b>${s}</b><span>$${state.prices[s]}</span></div>`).join("");
+}
+
+function closePosition(reason) {
+  if (!state.pos) return;
+  const px = state.prices[state.pos.sym];
+  const lev = Number(document.getElementById("levSelect").value);
+  const diffPct = state.pos.side === "LONG" ? (px - state.pos.entry)/state.pos.entry : (state.pos.entry - px)/state.pos.entry;
+  const pnl = state.pos.margin * diffPct * lev;
+  state.equity += pnl;
+  state.profits.unshift(`${reason}: ${state.pos.sym} ${state.pos.side} | PnL: ${pnl>=0?'+':''}$${pnl.toFixed(2)}`);
+  state.pos = null;
+}
+
+document.getElementById("toggleBotBtn").onclick = () => {
+  const net = isWifiOrBlocked();
+  if (net.blocked) { alert("SIM Mobile Data required (Wi-Fi blocked)."); return; }
+  state.running = !state.running;
+  document.getElementById("toggleBotBtn").textContent = state.running ? "Pause Auto Bot" : "Start Auto Bot";
+  if (state.running && !state.pos) {
+    const px = state.prices[state.activeSym];
+    state.pos = { sym:state.activeSym, side:"LONG", entry:px, peak:px, trailSl:px*0.99, margin:1000 };
+  }
+  renderBot();
+};
+
+document.getElementById("closeTradeBtn").onclick = () => { closePosition("MANUAL BOOK"); renderBot(); };
+
+function drawChart() {
+  const c = document.getElementById("chartCanvas"), ctx = c.getContext("2d");
+  ctx.clearRect(0,0,c.width,c.height);
+  const arr = state.history;
+  if (arr.length < 2) return;
+  const min = Math.min(...arr), max = Math.max(...arr), span = (max - min) || 1;
+  ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2; ctx.beginPath();
+  arr.forEach((v,i) => {
+    const x = (i/(arr.length-1))*(c.width-20)+10;
+    const y = c.height - ((v-min)/span)*(c.height-30) - 15;
+    if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+}
+
+function renderBot() {
+  document.getElementById("activeCoinTag").textContent = state.activeSym;
+  document.getElementById("equityTxt").textContent = "$" + state.equity.toFixed(2);
+  const lev = Number(document.getElementById("levSelect").value);
+  let upnl = 0;
+  if (state.pos) {
+    const px = state.prices[state.pos.sym];
+    const diffPct = (px - state.pos.entry)/state.pos.entry;
+    upnl = state.pos.margin * diffPct * lev;
+    document.getElementById("posInfo").textContent =
+      `Position: ${state.pos.side} @ $${state.pos.entry.toFixed(2)} | Peak: $${state.pos.peak.toFixed(2)} | Trail SL: $${state.pos.trailSl.toFixed(2)}`;
+  } else {
+    document.getElementById("posInfo").textContent = "Position: NONE | Trail SL: -";
+  }
+  const pEl = document.getElementById("pnlTxt");
+  pEl.textContent = (upnl>=0?"+":"") + "$" + upnl.toFixed(2);
+  pEl.className = upnl>=0 ? "pos" : "neg";
+
+  document.getElementById("upcomingList").innerHTML = COINS.slice(0,3).map(c =>
+    `<li><b>${c.sym}</b> — Live $${state.prices[c.sym].toFixed(2)} (Watch breakout/retest)</li>`
+  ).join("");
+  document.getElementById("profitList").innerHTML = state.profits.length
+    ? state.profits.slice(0,8).map(x => `<li>${x}</li>`).join("")
+    : `<li class="muted">Abhi koi profit book nahi hua.</li>`;
+  drawChart();
+}
+
+setInterval(() => {
+  if (!state.email) return;
+  renderNet();
+  COINS.forEach(c => {
+    const drift = (Math.random() - 0.495) * 0.004;
+    state.prices[c.sym] = Math.max(0.000001, state.prices[c.sym] * (1 + drift));
+    c.chg += (Math.random() - 0.5) * 0.25;
+  });
+  state.history.push(state.prices[state.activeSym]);
+  if (state.history.length > 40) state.history.shift();
+
+  if (state.running && state.pos) {
+    const px = state.prices[state.pos.sym];
+    const step = (Number(document.getElementById("trailPct").value) || 0.6) / 100;
+    if (px > state.pos.peak) {
+      state.pos.peak = px;
+      state.pos.trailSl = Math.max(state.pos.trailSl, px * (1 - step));
+    }
+    if (px <= state.pos.trailSl) closePosition("TRAIL SL LOCK");
+  }
+  if (!document.getElementById("tab-market").classList.contains("hide")) renderMarket();
+  if (!document.getElementById("tab-bot").classList.contains("hide")) renderBot();
+}, 1800);
+
+if (state.email) showApp();
+</script>
+</body>
+</html>
